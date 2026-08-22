@@ -10,10 +10,15 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_PATH=/data/agentbot.db
+      # No display server on the VM — Chromium must run headless here.
+      - BROWSER_HEADLESS=true
     env_file:
       - host-app/secret/.env
     volumes:
       - sqlite-db:/data
+    # Chromium's default 64MB /dev/shm is too small in Docker and crashes
+    # mid-session; this is the standard fix, not a tuning choice.
+    shm_size: "2gb"
 
   frontend:
     build: ../frontend/agentbot-next-app
@@ -21,6 +26,11 @@ services:
       - "3000:3000"
     env_file:
       - ../frontend/agentbot-next-app/.env.local
+    environment:
+      # Overrides the "http://localhost:8000" in .env.local: inside Docker,
+      # "localhost" means the frontend container itself, not the backend
+      # one. Compose's service name "backend" is the resolvable hostname.
+      - BACKEND_API_URL=http://backend:8000
     volumes:
       - sqlite-db:/app/db
     depends_on:

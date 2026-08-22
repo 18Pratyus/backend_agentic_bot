@@ -6,6 +6,7 @@ how to drive a browser and look at it. Model/LLM settings deliberately live in t
 host-app, not here: this server has no brain, it only has hands and eyes.
 """
 
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -13,7 +14,9 @@ BASE_DIR = Path(__file__).resolve().parent
 # ---------------- Browser (Playwright) ----------------
 # HEADLESS=False so the user can WATCH the agent work — that visibility is half the
 # product ("show me proof you logged in"). Flip to True for unattended runs.
-HEADLESS = False
+# A deployed container has no display server, so BROWSER_HEADLESS=true must be
+# set there — proof still works, since screenshots are captured either way.
+HEADLESS = os.environ.get("BROWSER_HEADLESS", "false").lower() == "true"
 SLOW_MO_MS = 300                      # delay between actions, so a human can follow along
 VIEWPORT = {"width": 1280, "height": 800}
 
