@@ -2,17 +2,13 @@
 # plus every OS library Chromium needs, matching our playwright==1.62.0 pin
 # exactly. Hand-installing those ~50 libs on python:3.11-slim is the
 # alternative and it's not worth it.
-FROM mcr.microsoft.com/playwright/python:v1.62.0-noble AS builder
-
-WORKDIR /app
-COPY requirements.txt .
-# --prefix, not a venv: copying /install into the runtime stage below is a
-# straight directory copy since both stages share the same base image (same
-# glibc/Python build), so nothing needs re-linking.
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
-
-
 FROM mcr.microsoft.com/playwright/python:v1.62.0-noble
+
+# Single stage on purpose. A builder stage would save nothing here — both
+# stages share this same base image, --no-cache-dir already prevents cache
+# bloat, and the wheels are prebuilt so no toolchain gets discarded. What it
+# DID cost was real: every package existed twice on disk mid-build, which is
+# what filled the VM's OS disk.
 
 # opencv-python (non-headless, pulled in transitively — see requirements.txt)
 # needs libGL at import time; the playwright image doesn't include it since
@@ -21,8 +17,20 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgl1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /install /usr/local
 WORKDIR /app
+COPY requirements.txt .
+
+# torch and torchvision come from PyTorch's CPU-only index BEFORE the rest of
+# requirements.txt. From PyPI, `pip install torch` means the CUDA build: ~5GB
+# of bundled NVIDIA libraries (libtorch_cuda.so and friends) that a VM with no
+# GPU can never execute. The CPU wheels are a fraction of that and are what
+# actually runs here. Installing them first means pip sees the pins already
+# satisfied when ultralytics/easyocr ask for torch on the next line.
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+        torch==2.13.0 torchvision==0.28.0
+
+RUN pip install --no-cache-dir -r requirements.txt
+
 COPY . .
 
 WORKDIR /app/host-app
