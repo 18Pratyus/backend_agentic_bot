@@ -31,6 +31,9 @@ services:
       # "localhost" means the frontend container itself, not the backend
       # one. Compose's service name "backend" is the resolvable hostname.
       - BACKEND_API_URL=http://backend:8000
+      # Deployed over plain http:// (no domain/cert yet) — a Secure cookie
+      # would be silently dropped by the browser, breaking every login.
+      - COOKIE_SECURE=false
     volumes:
       - sqlite-db:/app/db
     depends_on:
