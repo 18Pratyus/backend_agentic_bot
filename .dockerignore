@@ -1,0 +1,8 @@
+**/venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+host-app/secret/.env
+host-app/uploads/
+mcp_server/screenshots/*.png
+host-app/database/*.db*

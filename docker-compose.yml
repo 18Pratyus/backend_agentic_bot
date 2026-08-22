@@ -1,0 +1,30 @@
+# Run from the VM after cloning BOTH repos side by side, mirroring local layout:
+#   agentic_bot_project/backend/                 (this repo)
+#   agentic_bot_project/frontend/agentbot-next-app/  (the other repo)
+# then: docker compose up --build -d   (run from inside backend/)
+
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_PATH=/data/agentbot.db
+    env_file:
+      - host-app/secret/.env
+    volumes:
+      - sqlite-db:/data
+
+  frontend:
+    build: ../frontend/agentbot-next-app
+    ports:
+      - "3000:3000"
+    env_file:
+      - ../frontend/agentbot-next-app/.env.local
+    volumes:
+      - sqlite-db:/app/db
+    depends_on:
+      - backend
+
+volumes:
+  sqlite-db:
