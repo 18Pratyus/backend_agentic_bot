@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Real secrets — only .env.example is committed
+host-app/secret/.env
+
+# LangGraph's local checkpoint store — regenerated, not source
+host-app/database/langgraph_checkpoints.db
+host-app/database/langgraph_checkpoints.db-shm
+host-app/database/langgraph_checkpoints.db-wal
+host-app/uploads/
+mcp_server/screenshots/*.png

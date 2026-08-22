@@ -1,0 +1,83 @@
+# Isolated to backend/venv — this project's dependency tree (langchain-core 1.x
+# line) conflicts with langchain==0.3.27 on the shared global pyenv 3.11.9,
+# which the separate Voice-Agent project depends on. Do not install these globally.
+# Verified resolvable together via `pip install --dry-run` on 2026-08-21.
+
+fastapi==0.115.0
+uvicorn[standard]==0.52.4
+pydantic==2.12.5
+pydantic-settings==2.10.1
+
+# starlette is pinned EXPLICITLY, not left to the resolver. fastapi 0.115.0 needs
+# starlette<0.39, but fastmcp->mcp->sse-starlette wants starlette>=0.49.1. Pinning
+# fastmcp alone is NOT enough — it declares a range, so pip takes the newest and
+# silently breaks fastapi. sse-starlette 3.0.3 is the last release that accepts
+# starlette 0.38.x. We use stdio transport, so neither is on the runtime path.
+starlette==0.38.6
+sse-starlette==3.0.3
+
+sqlalchemy==2.0.46
+aiosqlite==0.22.1
+
+# langchain-core is pulled in transitively (>=1.0,<2.0) by the three below —
+# left unpinned here so pip's resolver picks the version that satisfies all three.
+langgraph==1.0.1
+langgraph-checkpoint-sqlite==2.0.11
+langchain-ollama==1.0.1
+# 4.x, not 2.1.x: Gemini 3 models are thinking models, and a multi-turn tool
+# call must carry the thought_signature the model returned back to the API on
+# the next request. 2.1.12 predates that and drops it, so EVERY tool call
+# (browser and knowledge base alike) fails with a 400 naming the signature.
+langchain-google-genai==4.3.5
+
+pyjwt==2.10.1
+python-dotenv==1.1.0
+tiktoken==0.11.0
+httpx==0.28.1
+
+# --- MCP layer (browser-automation server + client) ---------------------------
+# 3.4.0, not latest: 3.4.7 forces starlette 1.6.0, which breaks fastapi (see above).
+fastmcp==3.4.0
+
+# --- Browser automation -------------------------------------------------------
+# Needs the chromium binary too, which pip does NOT install:
+#   python -m playwright install chromium
+playwright==1.62.0
+
+# --- Vision perception (element detection + OCR) -------------------------------
+# Only ultralytics/easyocr/huggingface_hub/numpy/pillow are imported by our code.
+# torch, torchvision, opencv and scipy are transitive engines pulled in by those
+# two — pinned here anyway so the ~3GB tree is reproducible.
+#
+# opencv is held below 5.0 deliberately: easyocr 1.7.2 declares NO pins, so it
+# would otherwise take OpenCV 5, a new major with changed cv2 APIs it was never
+# tested against. Nothing in our code imports cv2 directly, so 4.x costs nothing.
+#
+# numpy 2.4.6 is intentional: ultralytics blacklists exactly 2.0.*-2.3.4 on macOS.
+ultralytics==8.4.125
+easyocr==1.7.2
+huggingface_hub==1.28.0
+numpy==2.4.6
+pillow==12.3.0
+opencv-python==4.14.0.94
+opencv-python-headless==4.14.0.94
+torch==2.13.0
+torchvision==0.28.0
+scipy==1.17.1
+
+# --- Self-RAG: extraction, embeddings, vector store (point 9) -----------------
+# pymupdf is the PDF text extractor. Chosen over pypdf for being markedly better
+# on real-world layouts (columns, tables) — a wrong reading order produces
+# chunks that embed badly, which shows up as bad answers, not as an error.
+pymupdf==1.27.2.3
+
+# google-genai is the NEW unified SDK, and is what supports embed_content with
+# output_dimensionality (the Matryoshka truncation we rely on to store 768-dim
+# vectors instead of 3072). Distinct from langchain-google-genai above, which
+# wraps chat models only — but pinned to a version that one also accepts, since
+# they share this dependency.
+google-genai==2.19.0
+
+pinecone==9.1.0
+
+pytest==8.4.1
