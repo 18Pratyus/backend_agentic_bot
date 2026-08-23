@@ -1,7 +1,9 @@
 """MCP servers and tools: what is connected, what it can do, and which tools
 the user has switched on. Backs the sidebar's tools/servers panel (point 2)."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -85,6 +87,50 @@ def get_screenshot(
                             detail="Screenshot not found")
 
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/live-view")
+def get_live_view(
+    _user: AccessTokenClaims = Depends(get_current_user),
+):
+    """What the browser is looking at right now, while a task is still running.
+
+    The final screenshot only reaches the UI with the tool's return value, which
+    means nothing at all is visible during the minute a browser task can take.
+    The browser server keeps one file current (mcp_server/live_view.py) and this
+    hands it over, so the UI can poll instead of waiting in silence.
+
+    204 when there is no frame yet — that is the normal state before a browser
+    has opened anything, not an error, and the poller simply shows nothing.
+    """
+    status_path = SCREENSHOTS_DIR / "live.json"
+    if not status_path.is_file():
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    try:
+        state = json.loads(status_path.read_text())
+    except (OSError, ValueError):
+        # Mid-write or truncated. The next poll is two seconds away.
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return state
+
+
+@router.get("/live-view/frame")
+def get_live_view_frame(
+    _user: AccessTokenClaims = Depends(get_current_user),
+):
+    """The live frame itself. Fixed name, so it is fetched separately from the
+    status above and can be cache-busted by the timestamp that comes with it."""
+    path = SCREENSHOTS_DIR / "live.png"
+    if not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="No live frame")
+    # no-store, unlike the proof screenshots: that filename is unique per
+    # capture and immutable, this one is overwritten in place, so a cached copy
+    # would freeze the preview on its first frame.
+    return FileResponse(path, media_type="image/png",
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/conversations/{conversation_id}/browser", response_model=BrowserSessionOut)
