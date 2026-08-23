@@ -31,6 +31,14 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 
 RUN pip install --no-cache-dir -r requirements.txt
 
+# The base image ships a Chromium, but this pip-installed playwright resolves
+# a browser by its own expected revision path under ~/.cache/ms-playwright and
+# does not find that one — "Executable doesn't exist at .../chromium-<rev>/".
+# Downloading here binds the browser to the exact playwright build that will
+# launch it. --with-deps is unnecessary: the base image already carries every
+# OS library Chromium links against, which is why we chose it.
+RUN playwright install chromium
+
 COPY . .
 
 WORKDIR /app/host-app
