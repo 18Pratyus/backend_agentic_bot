@@ -6,8 +6,11 @@ Two servers, deliberately separate (see each server's module docstring):
   rag_server/  Self-RAG — stateless between jobs, owns no OS resources
 """
 
+import os
 import sys
 from pathlib import Path
+
+from mcp.client.stdio import get_default_environment
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -28,6 +31,35 @@ MCP_PYTHON = sys.executable
 # watching it. Switch to an HTTP transport only if the browser moves to a remote
 # host, which would also mean the user can no longer see the window.
 TRANSPORT = "stdio"
+
+# An MCP stdio subprocess does NOT inherit our environment. The SDK passes only
+# a fixed safe list (HOME, LOGNAME, PATH, SHELL, TERM, USER on POSIX — see
+# mcp/client/stdio/__init__.py), so anything set for the container is invisible
+# to the server unless forwarded here by name. The RAG server never noticed:
+# its settings fall back to reading secret/.env off disk. The browser server has
+# no such fallback, and both of these are load-bearing for it in a container:
+#
+#   PLAYWRIGHT_BROWSERS_PATH  where Chromium actually lives. The playwright
+#       base image installs to /ms-playwright and points this there; without it
+#       the server looks in ~/.cache/ms-playwright, finds nothing, and every
+#       browser tool fails with "Executable doesn't exist at ...".
+#   BROWSER_HEADLESS  a deployed container has no display server, so a headed
+#       launch cannot work there.
+BROWSER_ENV_PASSTHROUGH = ("PLAYWRIGHT_BROWSERS_PATH", "BROWSER_HEADLESS")
+
+
+def browser_server_env() -> dict[str, str]:
+    """The environment to spawn the browser MCP server with.
+
+    Starts from the SDK's own safe default rather than os.environ, so this
+    forwards exactly what the browser needs and nothing more.
+    """
+    env = get_default_environment()
+    for name in BROWSER_ENV_PASSTHROUGH:
+        value = os.environ.get(name)
+        if value is not None:
+            env[name] = value
+    return env
 
 # The browser is slow by nature: a full-page perception pass runs YOLO plus OCR on
 # every viewport, and a first-ever run also downloads the ~850MB detection model.

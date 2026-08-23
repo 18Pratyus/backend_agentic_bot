@@ -20,6 +20,7 @@ from .config import (
     MCP_SERVER_DIR,
     MCP_SERVER_SCRIPT,
     TOOL_TIMEOUT_SECONDS,
+    browser_server_env,
 )
 
 
@@ -33,6 +34,10 @@ class BrowserMCPClient:
             # cwd matters: server.py adds its own directory to sys.path, and the
             # screenshots directory is resolved relative to the server package.
             cwd=str(MCP_SERVER_DIR),
+            # Without this the subprocess gets only the SDK's fixed safe list of
+            # variables and cannot find Chromium in a container. See
+            # config.browser_server_env for what it forwards and why.
+            env=browser_server_env(),
         )
         self._client = Client(transport, timeout=TOOL_TIMEOUT_SECONDS)
 
