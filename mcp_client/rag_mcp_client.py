@@ -31,6 +31,7 @@ from .config import (
     RAG_SERVER_DIR,
     RAG_SERVER_SCRIPT,
     RAG_TOOL_TIMEOUT_SECONDS,
+    rag_server_env,
 )
 
 
@@ -44,6 +45,11 @@ class RagMCPClient:
             # cwd matters: server.py adds its own directory to sys.path so its
             # tool modules resolve as top-level packages.
             cwd=str(RAG_SERVER_DIR),
+            # Without this the subprocess gets only the SDK's fixed safe list of
+            # variables. Locally that is survivable — settings fall back to
+            # reading secret/.env off disk — but the image has no such file, so
+            # every key would arrive empty. See config.rag_server_env.
+            env=rag_server_env(),
         )
         self._client = Client(transport, timeout=RAG_TOOL_TIMEOUT_SECONDS)
 

@@ -34,32 +34,60 @@ TRANSPORT = "stdio"
 
 # An MCP stdio subprocess does NOT inherit our environment. The SDK passes only
 # a fixed safe list (HOME, LOGNAME, PATH, SHELL, TERM, USER on POSIX — see
-# mcp/client/stdio/__init__.py), so anything set for the container is invisible
-# to the server unless forwarded here by name. The RAG server never noticed:
-# its settings fall back to reading secret/.env off disk. The browser server has
-# no such fallback, and both of these are load-bearing for it in a container:
+# mcp/client/stdio/__init__.py), so ANY setting the container provides is
+# invisible to a server unless forwarded here by name.
 #
-#   PLAYWRIGHT_BROWSERS_PATH  where Chromium actually lives. The playwright
-#       base image installs to /ms-playwright and points this there; without it
-#       the server looks in ~/.cache/ms-playwright, finds nothing, and every
-#       browser tool fails with "Executable doesn't exist at ...".
+# This is invisible in local development, which is why it bites only on deploy:
+# locally each server falls back to reading secret/.env off disk, so a stripped
+# variable costs nothing. In the image that file is deliberately absent
+# (.dockerignore keeps secrets out of layers) and configuration arrives purely
+# as environment — so the fallback finds nothing and the strip becomes fatal.
+#
+# Anything a server reads from os.environ must appear in its list below.
+# Adding a setting to secret/.env alone is NOT enough to make it reach one.
+
+#   PLAYWRIGHT_BROWSERS_PATH  where Chromium actually lives. Set by the
+#       Dockerfile; without it the server looks in ~/.cache/ms-playwright,
+#       finds nothing, and every browser tool fails with "Executable doesn't
+#       exist at ...".
 #   BROWSER_HEADLESS  a deployed container has no display server, so a headed
 #       launch cannot work there.
 BROWSER_ENV_PASSTHROUGH = ("PLAYWRIGHT_BROWSERS_PATH", "BROWSER_HEADLESS")
 
+# Every name rag_server/settings.py resolves through its _env() helper. Kept
+# deliberately narrow rather than forwarding the whole environment: the browser
+# server has no business holding a Pinecone key, nor this one a browser path.
+RAG_ENV_PASSTHROUGH = (
+    "GEMINI_API_KEY",
+    "PINECONE_API_KEY",
+    "PINECONE_INDEX_NAME",
+    "PINECONE_CLOUD",
+    "PINECONE_REGION",
+    "RAG_EMBEDDING_MODEL",
+    "RAG_EMBEDDING_DIMENSION",
+)
 
-def browser_server_env() -> dict[str, str]:
-    """The environment to spawn the browser MCP server with.
 
-    Starts from the SDK's own safe default rather than os.environ, so this
-    forwards exactly what the browser needs and nothing more.
+def _subprocess_env(names: tuple[str, ...]) -> dict[str, str]:
+    """The SDK's safe default environment plus the named variables.
+
+    Built from the safe default rather than a copy of os.environ so each server
+    receives exactly what it needs and nothing more.
     """
     env = get_default_environment()
-    for name in BROWSER_ENV_PASSTHROUGH:
+    for name in names:
         value = os.environ.get(name)
         if value is not None:
             env[name] = value
     return env
+
+
+def browser_server_env() -> dict[str, str]:
+    return _subprocess_env(BROWSER_ENV_PASSTHROUGH)
+
+
+def rag_server_env() -> dict[str, str]:
+    return _subprocess_env(RAG_ENV_PASSTHROUGH)
 
 # The browser is slow by nature: a full-page perception pass runs YOLO plus OCR on
 # every viewport, and a first-ever run also downloads the ~850MB detection model.
