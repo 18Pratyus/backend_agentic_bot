@@ -1,0 +1,7 @@
+# Caddy's one job here: be the thing that answers on 80/443, get a real
+# Let's Encrypt certificate for gitanova.site automatically (no certbot, no
+# renewal cron — Caddy does both on its own), and hand traffic to the
+# frontend container over the internal Docker network.
+gitanova.site, www.gitanova.site {
+	reverse_proxy frontend:3000
+}

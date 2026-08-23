@@ -46,13 +46,30 @@ services:
       # "localhost" means the frontend container itself, not the backend
       # one. Compose's service name "backend" is the resolvable hostname.
       - BACKEND_API_URL=http://backend:8000
-      # Deployed over plain http:// (no domain/cert yet) — a Secure cookie
-      # would be silently dropped by the browser, breaking every login.
-      - COOKIE_SECURE=false
+      # Real HTTPS now exists (Caddy, below), so the browser will actually
+      # keep a Secure cookie instead of silently dropping it.
+      - COOKIE_SECURE=true
     volumes:
       - sqlite-db:/app/db
     depends_on:
       - backend
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Where the fetched certificate and its renewal state live. Without this
+      # volume, every `docker-compose up --build` would throw the cert away
+      # and re-request a new one from Let's Encrypt — which is rate-limited
+      # and would eventually start refusing the domain for a while.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
     restart: unless-stopped
 
 volumes:
@@ -61,3 +78,5 @@ volumes:
   easyocr-cache:
   rag-uploads:
   screenshots:
+  caddy-data:
+  caddy-config:
