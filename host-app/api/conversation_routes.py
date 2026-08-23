@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from business_logic.agent_mode.toggle_agent_mode import toggle_agent_mode
+from business_logic.conversation.delete_conversation import delete_conversation
 from business_logic.conversation.get_conversation import get_owned_conversation_or_404
 from business_logic.conversation.list_conversations import list_conversations
 from business_logic.messaging.build_context_from_leaf import get_message_chain
@@ -52,6 +53,17 @@ def get_conversation_messages(
     # instead of them existing only in the response that first produced them.
     attach_screenshots(db, messages)
     return messages
+
+
+@router.delete("/{conversation_id}", status_code=204)
+def delete_my_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    user: AccessTokenClaims = Depends(get_current_user),
+):
+    """204, not the deleted object: there is nothing left to return, and the
+    client's next move is to drop it from the list either way."""
+    delete_conversation(db, conversation_id, user.user_id)
 
 
 @router.patch("/{conversation_id}/agent-mode", response_model=ConversationOut)
