@@ -60,6 +60,13 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # The VM's own DNS (127.0.0.53, systemd-resolved's stub) is only
+    # reachable from the host, not from inside a container's network
+    # namespace. Without this override, Caddy's ACME client cannot resolve
+    # Let's Encrypt's hostname and every certificate request fails.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Where the fetched certificate and its renewal state live. Without this
