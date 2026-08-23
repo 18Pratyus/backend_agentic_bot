@@ -12,6 +12,10 @@ class RagSourceTooLargeError(Exception):
     """The document exceeds the character cap for this user's plan."""
 
 
+class RagSourceTooSmallError(Exception):
+    """Too little text to retrieve against — see source_limits.MIN_PASTED_CHARS."""
+
+
 class RagSourceTypeError(Exception):
     """Not a PDF or plain-text file, or the file could not be read."""
 

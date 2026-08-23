@@ -33,6 +33,12 @@ SOURCE_PASTED_TEXT = "pasted_text"
 # anything bigger is genuinely a document and belongs in a file.
 MAX_PASTED_CHARS = 4_000
 
+# Below this there is not enough material to retrieve against: a couple of
+# sentences produces one chunk, and every question then returns that same chunk
+# whether or not it is relevant — which reads as the feature being broken
+# rather than as the input being too small. ~100 words.
+MIN_PASTED_CHARS = 500
+
 ALLOWED_EXTENSIONS = (".pdf", ".txt")
 ALLOWED_MIME_TYPES = ("application/pdf", "text/plain")
 

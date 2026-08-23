@@ -36,7 +36,7 @@ from database.timestamps import now_sqlite_format
 from llm.count_tokens import count_tokens
 from llm.errors import LlmProviderError
 from llm.message_text import message_text
-from llm.prompts import knowledge_base_prompt
+from llm.prompts import knowledge_base_prompt, system_prompt as build_system_prompt
 from llm.provider_registry import get_chat_model
 
 
@@ -84,20 +84,23 @@ def run_agent_turn(
     # with the switch off the model is handed a tool that can only ask
     # permission, never one that can read. See build_rag_tool.py.
     rag_tool = build_knowledge_base_tool(db, user_id, enabled=bool(use_rag))
-    system_prompt: str | None = None
+    knowledge_base_instructions: str | None = None
     if rag_tool is not None:
         tools = [*tools, rag_tool]
-        system_prompt = knowledge_base_prompt(
+        knowledge_base_instructions = knowledge_base_prompt(
             enabled=bool(use_rag), tool_name=rag_tool.name
         )
+
+    # Unconditional: identity has to hold on every turn, including the ones
+    # where the user has no documents and there is nothing situational to say.
+    system_prompt = build_system_prompt(knowledge_base=knowledge_base_instructions)
 
     graph = build_chat_graph(chat_model, get_checkpointer(), tools)
 
     context_messages = build_context_from_leaf(
         db, leaf_message_id, conversation.context_start_message_id
     )
-    if system_prompt is not None:
-        context_messages = [SystemMessage(content=system_prompt), *context_messages]
+    context_messages = [SystemMessage(content=system_prompt), *context_messages]
 
     # The DB parent_message_id chain is the ONLY source of truth for context.
     # The checkpointer persists state per thread_id and its add_messages

@@ -152,10 +152,13 @@ def test_an_unsupported_file_type_is_refused(client, seed_user):
 
 
 def test_own_infrastructure_is_refused_as_coming_soon(client, seed_user):
+    # Long enough to clear MIN_PASTED_CHARS: the point of this test is the
+    # storage mode, and text below the minimum is rejected before the flow
+    # ever reaches that check.
     response = client.post(
         "/rag/jobs",
         data={"namespace": "tester_namespace", "source_type": "pasted_text",
-              "pasted_text": "hello there", "storage_mode": "own_infra",
+              "pasted_text": "hello there " * 60, "storage_mode": "own_infra",
               "chunk_size": "0", "chunk_overlap": "0"},
         headers=_auth_header(seed_user),
     )

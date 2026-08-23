@@ -14,9 +14,10 @@ and ask again.
 from dataclasses import dataclass
 
 from business_logic.rag.chunk_rules import bucket_for, clamp_chunk_size, clamp_overlap
-from business_logic.rag.exceptions import RagSourceTooLargeError
+from business_logic.rag.exceptions import RagSourceTooLargeError, RagSourceTooSmallError
 from business_logic.rag.source_limits import (
     MAX_PASTED_CHARS,
+    MIN_PASTED_CHARS,
     SOURCE_PASTED_TEXT,
     limits_for,
     word_count,
@@ -75,6 +76,17 @@ def plan_rag_setup(
     # Pasted text is capped far below the plan limit on purpose: a chat box is
     # for a note, and anything longer is a document that belongs in a file where
     # it can be stored, re-read and cited by name.
+    # Checked for every source, not just pasted text: a one-line .txt has the
+    # same problem as a one-line paste. Named for the paste cap because that is
+    # where a user is most likely to run into it.
+    if char_count < MIN_PASTED_CHARS:
+        raise RagSourceTooSmallError(
+            f"That's only {char_count:,} characters. A knowledge base needs at "
+            f"least {MIN_PASTED_CHARS:,} (about 100 words) to have enough "
+            "material to search — otherwise every question returns the same "
+            "passage. Add a bit more and try again."
+        )
+
     if source_type == SOURCE_PASTED_TEXT and char_count > MAX_PASTED_CHARS:
         raise RagSourceTooLargeError(
             f"That's {char_count:,} characters — pasted text is limited to "

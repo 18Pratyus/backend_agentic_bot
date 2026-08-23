@@ -22,6 +22,7 @@ from business_logic.rag.exceptions import (
     RagAgentNotFoundError,
     RagJobNotFoundError,
     RagSourceTooLargeError,
+    RagSourceTooSmallError,
     RagSourceTypeError,
     RagStorageModeUnavailableError,
 )
@@ -57,6 +58,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RagJobNotFoundError, _not_found)
     app.add_exception_handler(RagAgentNotFoundError, _not_found)
     app.add_exception_handler(RagSourceTooLargeError, _bad_request)
+    app.add_exception_handler(RagSourceTooSmallError, _bad_request)
     app.add_exception_handler(RagSourceTypeError, _bad_request)
     app.add_exception_handler(RagStorageModeUnavailableError, _bad_request)
     app.add_exception_handler(InvalidNamespaceError, _bad_request)

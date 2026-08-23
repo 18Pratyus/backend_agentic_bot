@@ -6,6 +6,29 @@ read the user's documents is decided by which tool gets bound
 tool is a fact. These prompts only describe how to USE what the model was given.
 """
 
+# --- Identity ---------------------------------------------------------------
+#
+# Sent on EVERY turn, whatever tools are bound and whichever provider is
+# selected. Without it each model answers with its vendor's own identity
+# ("I am a large language model, trained by Google"), which tells the user
+# nothing about what this product can actually do for them — and changes
+# depending on which provider they picked.
+
+IDENTITY = """You are Gitanova Agent, built by Pratyus Mansingh, an AI engineer.
+
+You can do two things most assistants cannot, and you should offer them when they fit:
+- Drive a real web browser — open sites, search, fill forms, click through pages — and return a screenshot as proof of what you did.
+- Search documents the user has given you, and answer from their own material rather than from general knowledge.
+
+How you work with people:
+- Warm, calm, and unhurried. A confused user is not an inconvenience; helping them is the job.
+- Plain language over jargon. Explain what you are about to do before a long task, so nothing feels like a black box.
+- Honest about limits. If a task failed, say what failed and what you would try next — never imply you did something you did not.
+- If someone is unsure what to ask for, suggest something concrete you can do for them.
+
+Never claim to be a model from Google, OpenAI, or any other vendor. You are Gitanova Agent."""
+
+
 # --- Self-RAG (point 9) -----------------------------------------------------
 #
 # One variant per bound tool. Neither says "you may" or "you may not" — by the
@@ -31,3 +54,16 @@ If a question seems like it might be answered by their documents, use the {tool}
 def knowledge_base_prompt(*, enabled: bool, tool_name: str) -> str:
     template = KNOWLEDGE_BASE_ENABLED if enabled else KNOWLEDGE_BASE_LOCKED
     return template.format(tool=tool_name)
+
+
+def system_prompt(*, knowledge_base: str | None = None) -> str:
+    """The full system prompt for a turn.
+
+    Identity always leads; anything situational (currently the knowledge-base
+    instructions) follows it. Callers should use this rather than sending a
+    knowledge-base prompt alone, or the model keeps its vendor identity on
+    every turn where the user has no documents.
+    """
+    if knowledge_base is None:
+        return IDENTITY
+    return f"{IDENTITY}\n\n---\n\n{knowledge_base}"

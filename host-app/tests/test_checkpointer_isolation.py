@@ -12,6 +12,7 @@ checkpoint even after being deleted from the database.
 import uuid
 
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import SystemMessage
 
 from business_logic.conversation.create_conversation import create_conversation
 from business_logic.messaging import run_agent_turn as run_agent_turn_module
@@ -61,7 +62,10 @@ def test_each_turn_sees_exactly_the_db_chain_no_duplicates(db_session, seed_user
     send_message(db_session, seed_user, conversation_id, "two", agent_mode_enabled=False)
     send_message(db_session, seed_user, conversation_id, "three", agent_mode_enabled=False)
 
-    third_turn = [str(m.content) for m in calls[-1]]
+    # The identity system prompt now leads every turn (llm/prompts.py). Dropped
+    # by type rather than by slicing off index 0, so this keeps asserting that
+    # the conversation chain itself is exact.
+    third_turn = [str(m.content) for m in calls[-1] if not isinstance(m, SystemMessage)]
 
     # Exactly: one, r1, two, r2, three — no repeats from checkpointer merges.
     assert third_turn == ["one", "r1", "two", "r2", "three"]

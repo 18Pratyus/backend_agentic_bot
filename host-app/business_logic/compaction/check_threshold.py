@@ -3,7 +3,14 @@ context; the same percent drives the circular usage indicator the user can
 click anytime to trigger compaction manually.
 """
 
-_DEFAULT_MODEL_MAX_TOKENS = 128_000
+# Deliberately below what the models actually accept. At a true 128k window,
+# 80% is ~102,000 tokens — around 65,000 words, which no realistic session
+# reaches, so compaction would never fire and the feature would go unexercised.
+# 64k puts the trigger at ~51,000 tokens (~34,000 words): still a long
+# conversation, but one that can actually be reached. Raise this toward the
+# model's real limit when long-session behaviour matters more than seeing
+# compaction run.
+_DEFAULT_MODEL_MAX_TOKENS = 64_000
 _AUTO_TRIGGER_RATIO = 0.8
 
 
