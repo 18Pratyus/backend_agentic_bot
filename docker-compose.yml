@@ -16,9 +16,24 @@ services:
       - host-app/secret/.env
     volumes:
       - sqlite-db:/data
+      # The perception stack downloads its weights at RUNTIME, not build time:
+      # ~850MB of OmniParser YOLO from HuggingFace on the first browser task,
+      # plus EasyOCR's models. Without these volumes every rebuild throws that
+      # away and the next browser call re-downloads it — slow enough to look
+      # like a hang, and it can outlive the tool timeout.
+      - hf-cache:/root/.cache/huggingface
+      - easyocr-cache:/root/.EasyOCR
+      # Uploaded RAG sources and browser screenshots are written inside the
+      # container; a rebuild would otherwise silently discard a user's
+      # knowledge base and every screenshot the agent captured as proof.
+      - rag-uploads:/app/host-app/uploads
+      - screenshots:/app/mcp_server/screenshots
     # Chromium's default 64MB /dev/shm is too small in Docker and crashes
     # mid-session; this is the standard fix, not a tuning choice.
     shm_size: "2gb"
+    # Survives VM reboots. Without this a restart leaves the demo silently
+    # offline until someone SSHes in and runs compose by hand.
+    restart: unless-stopped
 
   frontend:
     build: ../frontend/agentbot-next-app
@@ -38,6 +53,11 @@ services:
       - sqlite-db:/app/db
     depends_on:
       - backend
+    restart: unless-stopped
 
 volumes:
   sqlite-db:
+  hf-cache:
+  easyocr-cache:
+  rag-uploads:
+  screenshots:
